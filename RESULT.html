@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>LifeScenarios: BIOLOGY’S ACTION</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap" rel="stylesheet">
+    <style>
+        :root { 
+            --wood-main: #7e4a35;
+            --wood-dark: #3d1f07;
+            --yellow-top: #fff352;
+            --green-bottom: #1e8449;
+            --orange-bottom: #d35400;
+        }
+
+        body, html { 
+            margin: 0; padding: 0; height: 100vh; overflow: hidden;
+            font-family: 'Fredoka One', cursive;
+            background: 
+                linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.45)), 
+                url('https://image2url.com/r2/default/images/1768417862074-503f3fe8-e302-42e6-b466-99227114e9ac.jpg');
+            background-size: cover;
+            background-position: center;
+        }
+
+        /* --- ANNUAL RINGS & TIMBER STRIPS OVERLAY --- */
+        .timber-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 1;
+            background: 
+                repeating-radial-gradient(
+                    circle at 20% 150%,
+                    transparent 0,
+                    transparent 40px,
+                    rgba(0, 0, 0, 0.08) 41px,
+                    rgba(0, 0, 0, 0.08) 44px
+                ),
+                repeating-radial-gradient(
+                    circle at 90% -20%,
+                    transparent 0,
+                    transparent 60px,
+                    rgba(0, 0, 0, 0.05) 61px,
+                    rgba(0, 0, 0, 0.05) 65px
+                ),
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(0, 0, 0, 0) 0px,
+                    rgba(0, 0, 0, 0) 118px,
+                    rgba(0, 0, 0, 0.1) 120px,
+                    rgba(255, 255, 255, 0.03) 122px
+                );
+            opacity: 0.7;
+        }
+
+        /* --- FALLING LEAVES EFFECT --- */
+        .leaf-container {
+            position: fixed;
+            top: -50px; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .leaf {
+            position: absolute;
+            width: 30px; height: 20px;
+            background: #27ae60;
+            border-radius: 0 100% 0 100%;
+            opacity: 0.8;
+            animation: fall linear infinite;
+        }
+
+        @keyframes fall {
+            0% { transform: translateY(0) translateX(0) rotate(0deg); opacity: 0; }
+            10% { opacity: 0.8; }
+            90% { opacity: 0.8; }
+            100% { transform: translateY(110vh) translateX(150px) rotate(720deg); opacity: 0; }
+        }
+
+        /* --- UI ELEMENTS --- */
+        #landing-page, #sector-page, #map-page, .sub-header { z-index: 10; position: relative; }
+
+        #landing-page, #sector-page, #map-page {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 100vh; width: 100vw; position: absolute; top: 0; left: 0; text-align: center;
+            transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.5s;
+        }
+        #sector-page, #map-page { display: none; }
+
+        #loading-screen {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: url('https://image2url.com/r2/default/images/1768470303419-fb2fdc04-e809-46fa-a96e-66752f767c1f.jpg');
+            background-size: cover;
+            background-position: center;
+            z-index: 10000; flex-direction: column; align-items: center; justify-content: center;
+            color: white;
+        }
+        #loading-screen::before {
+            content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7); 
+            z-index: -1;
+        }
+
+        .loader-bar { width: 350px; height: 12px; background: rgba(255,255,255,0.15); border-radius: 20px; margin-top: 25px; overflow: hidden; position: relative; border: 2px solid rgba(255,255,255,0.3); }
+        .loader-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #f1c40f, #e67e22); border-radius: 20px; transition: width 2.5s cubic-bezier(0.1, 0, 0.3, 1); }
+
+        .zoom-active { transform: scale(4); opacity: 0; pointer-events: none; }
+
+        #cloud-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; display: flex; z-index: 9999; pointer-events: none; }
+        .cloud-mass { position: absolute; width: 60%; height: 120%; background: white; transition: transform 0.9s cubic-bezier(0.45, 0, 0.55, 1); filter: drop-shadow(0 0 50px rgba(0,0,0,0.1)); }
+        .cloud-mass::before, .cloud-mass::after { content: ""; position: absolute; background: white; border-radius: 50%; }
+        #cloud-left { left: 0; transform: translateX(-120%); }
+        #cloud-left::before { width: 300px; height: 300px; right: -100px; top: 10%; }
+        #cloud-left::after { width: 400px; height: 400px; right: -150px; bottom: 15%; }
+        #cloud-right { right: 0; transform: translateX(120%); }
+        #cloud-right::before { width: 350px; height: 350px; left: -120px; top: 5%; }
+        #cloud-right::after { width: 450px; height: 450px; left: -180px; bottom: 20%; }
+        .clouds-closed #cloud-left { transform: translateX(0); }
+        .clouds-closed #cloud-right { transform: translateX(0); }
+
+        /* --- BUTTON INTERACTION EFFECTS --- */
+        .btn-start, .back-btn, .glass-btn, .map-node {
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.2s ease, background 0.2s ease;
+            user-select: none; -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Hover: Move Up Effect */
+        .btn-start:hover { 
+            transform: translateY(-8px); 
+            box-shadow: 0 20px 0 #a35d14, 0 25px 40px rgba(0,0,0,0.6);
+        }
+        .glass-btn:hover { 
+            transform: translateY(-10px) scale(1.02); 
+            background: rgba(255,255,255,0.45);
+            box-shadow: 0 25px 45px rgba(0,0,0,0.5);
+        }
+        .map-node:hover:not(.locked) { 
+            transform: scale(1.15) translateY(-5px); 
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+        }
+        .back-btn:hover { 
+            transform: translateY(-3px);
+            background: rgba(255,255,255,0.2);
+        }
+
+        /* Active: Squish Effect */
+        .btn-start:active { 
+            transform: translateY(4px) scale(0.95); 
+            box-shadow: 0 6px 0 #a35d14, 0 10px 20px rgba(0,0,0,0.5);
+        }
+        .glass-btn:active { 
+            transform: translateY(2px) scale(0.98); 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.4);
+        }
+        .map-node:active:not(.locked) { 
+            transform: scale(0.9); 
+        }
+
+        /* --- STYLES --- */
+        .btn-start { 
+            margin-top: 50px; padding: 18px 85px; font-size: 2.8rem; font-family: 'Fredoka One', cursive;
+            background: #e67e22; color: white; border: 8px solid white; border-radius: 60px; 
+            box-shadow: 0 12px 0 #a35d14, 0 15px 30px rgba(0,0,0,0.5); cursor: pointer;
+            text-shadow: 2px 2px 0 rgba(0,0,0,0.3);
+        }
+        .back-btn { margin-top: 60px; background: rgba(255,255,255,0.1); padding: 12px 50px; font-size: 1.6rem; border-radius: 40px; border: 1px solid rgba(255,255,255,0.3); color: white; cursor: pointer; backdrop-filter: blur(5px); }
+
+        .mission-container { display: flex; gap: 40px; margin-top: 20px; }
+        .glass-btn {
+            position: relative; width: 360px; height: 220px; display: flex; align-items: center; justify-content: center;
+            font-size: 2.5rem; border-radius: 50px; color: white; cursor: pointer; border: 2px solid rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); overflow: hidden; box-shadow: 0 15px 30px rgba(0,0,0,0.4);
+        }
+        .human-body-glass { background: rgba(214, 48, 49, 0.35); }
+        .natural-world-glass { background: rgba(0, 184, 148, 0.35); }
+
+        #map-page { background-size: cover; background-position: center; overflow: hidden; }
+        #map-title-container { position: absolute; top: 15px; z-index: 25; transform: scale(0.5); }
+        #path-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+
+        @keyframes pulseGlow { 0% { opacity: 0.7; stroke-width: 12; } 50% { opacity: 1; stroke-width: 15; filter: drop-shadow(0 0 15px currentColor); } 100% { opacity: 0.7; stroke-width: 12; } }
+        .glow-red { filter: drop-shadow(0 0 8px #ff4757) drop-shadow(0 0 15px #ff6b81); animation: pulseGlow 3s infinite ease-in-out; color: #ff4757; }
+        .glow-green { filter: drop-shadow(0 0 8px #2ed573) drop-shadow(0 0 15px #7bed9f); animation: pulseGlow 3s infinite ease-in-out; color: #2ed573; }
+
+        .map-node { width: 55px; height: 55px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 4px solid white; box-shadow: 0 4px 10px rgba(0,0,0,0.3); font-size: 1.8rem; cursor: pointer; position: absolute; z-index: 10; }
+        .map-node.locked { background: #ecf0f1; border-color: #bdc3c7; pointer-events: none; opacity: 0.8; }
+        .padlock { position: absolute; bottom: -2px; right: -2px; font-size: 12px; background: white; border-radius: 50%; padding: 2px; color: #333; }
+
+        .case-tooltip { position: absolute; bottom: 75px; padding: 15px; border-radius: 25px; width: 240px; pointer-events: none; opacity: 0; transition: 0.3s; transform: translateY(10px); border: 2px solid rgba(255,255,255,0.6); text-align: left; font-size: 0.85rem; line-height: 1.3; box-shadow: 0 15px 35px rgba(0,0,0,0.4); z-index: 200; backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); color: white; }
+        .tooltip-red { background: linear-gradient(135deg, rgba(255, 71, 87, 0.7), rgba(255, 107, 129, 0.7)); }
+        .tooltip-green { background: linear-gradient(135deg, rgba(46, 213, 115, 0.7), rgba(85, 230, 193, 0.7)); }
+        .map-node:hover .case-tooltip { opacity: 1; transform: translateY(0); }
+        .score { margin-top: 10px; font-weight: bold; background: rgba(0,0,0,0.2); border-radius: 10px; padding: 5px 10px; display: inline-block; }
+
+        .num-red { background: linear-gradient(to bottom, #ff9a9e 0%, #800000 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .num-green { background: linear-gradient(to bottom, #a8e063 0%, #05300d 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+        .sub-header { font-size: 1.8rem; color: #fff; letter-spacing: 12px; margin-bottom: 35px; text-shadow: 3px 3px 0 #000; z-index: 15; }
+        .char { display: inline-block; position: relative; -webkit-text-stroke: 20px white; paint-order: stroke fill; }
+        .char::after { content: attr(data-letter); position: absolute; left: 0; top: 0; -webkit-text-stroke: 0px transparent; -webkit-background-clip: text; background-clip: text; color: transparent; z-index: 2; }
+        .yellow-green-text .char::after { background-image: linear-gradient(to bottom, var(--yellow-top) 0%, #2ecc71 50%, var(--green-bottom) 100%); }
+        .yellow-orange-text .char::after { background-image: linear-gradient(to bottom, var(--yellow-top) 0%, #f1c40f 50%, var(--orange-bottom) 100%); }
+        .attractive-text .char::after { background-image: linear-gradient(to bottom, #fff352 0%, #ff9f43 50%, #ee5253 100%); }
+        
+        #bg-music { display: none; }
+    </style>
+</head>
+<body>
+
+    <audio id="bg-music" loop preload="auto">
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3" type="audio/mpeg">
+    </audio>
+
+    <audio id="sfx-pop" preload="auto">
+        <source src="https://www.soundjay.com/communication/sounds/mouth-pop-1.mp3" type="audio/mpeg">
+    </audio>
+    
+    <div class="timber-overlay"></div>
+    <div class="leaf-container" id="leaf-box"></div>
+    <div id="cloud-overlay"><div id="cloud-left" class="cloud-mass"></div><div id="cloud-right" class="cloud-mass"></div></div>
+
+    <div id="loading-screen">
+        <h2 style="letter-spacing: 8px; font-size: 2.5rem; text-shadow: 2px 4px 15px rgba(0,0,0,1);">MISSION LOADING...</h2>
+        <div class="loader-bar"><div class="loader-fill" id="loader-fill"></div></div>
+    </div>
+
+    <div id="landing-page">
+        <div class="sub-header">LIFESCENARIOS:</div>
+        <div style="position: relative; width: 950px; height: 480px; background: var(--wood-main); border-radius: 60% 60% 55% 55% / 70% 70% 45% 45%; border: 18px solid var(--wood-dark); box-shadow: 0 35px 0 #2d1a12, 0 60px 80px rgba(0,0,0,0.8); display: flex; flex-direction: column; align-items: center; justify-content: center;">
+            <div id="row1" class="yellow-green-text" style="font-size: 8.5rem;"></div>
+            <div id="row2" class="yellow-orange-text" style="font-size: 11rem; margin-top:-20px;"></div>
+        </div>
+        <button class="btn-start" onclick="initGameAndMusic()">START!</button>
+    </div>
+
+    <div id="sector-page">
+        <div class="sub-header">CHOOSE YOUR MISSION</div>
+        <div class="mission-container">
+            <div class="glass-btn human-body-glass" onclick="startMission('HUMAN BODY')">HUMAN BODY</div>
+            <div class="glass-btn natural-world-glass" onclick="startMission('NATURAL WORLD')">NATURAL WORLD</div>
+        </div>
+        <button class="back-btn" onclick="location.reload()">BACK</button>
+    </div>
+
+    <div id="map-page">
+        <div id="map-title-container">
+            <div id="map-row" class="attractive-text" style="font-size: 8rem;"></div>
+        </div>
+        <svg id="path-svg">
+            <defs>
+                <linearGradient id="redGradient" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:#ff9a9e"/><stop offset="100%" style="stop-color:#ff4757"/></linearGradient>
+                <linearGradient id="greenGradient" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:#a8e063"/><stop offset="100%" style="stop-color:#2ed573"/></linearGradient>
+            </defs>
+            <path id="map-track" d="" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <div id="nodes-container"></div>
+        <button class="btn-start" style="font-size: 1.5rem; padding: 15px 40px; position: absolute; bottom: 20px; z-index: 30;" onclick="location.reload()">MAIN MENU</button>
+    </div>
+
+    <script>
+        const bgMusic = document.getElementById('bg-music');
+        const popSfx = document.getElementById('sfx-pop');
+        bgMusic.volume = 0.3;
+
+        function initGameAndMusic() {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') { audioCtx.resume(); }
+
+            popSfx.play();
+            bgMusic.play().catch(e => console.error("Playback failed", e));
+            
+            document.getElementById('landing-page').style.display = 'none';
+            document.getElementById('sector-page').style.display = 'flex';
+        }
+
+        const leafBox = document.getElementById('leaf-box');
+        const leafColors = ['#27ae60', '#2ecc71', '#a2d149', '#f1c40f', '#e67e22'];
+        
+        function createLeaf() {
+            const leaf = document.createElement('div');
+            leaf.className = 'leaf';
+            leaf.style.left = Math.random() * 100 + 'vw';
+            leaf.style.backgroundColor = leafColors[Math.floor(Math.random() * leafColors.length)];
+            leaf.style.animationDuration = (Math.random() * 4 + 4) + 's';
+            leaf.style.opacity = Math.random() * 0.5 + 0.3;
+            leaf.style.width = (Math.random() * 20 + 10) + 'px';
+            leafBox.appendChild(leaf);
+            setTimeout(() => { leaf.remove(); }, 8000);
+        }
+        setInterval(createLeaf, 400);
+
+        const nodeContainer = document.getElementById('nodes-container');
+        const mapTrack = document.getElementById('map-track');
+
+        const caseData = {
+            'HUMAN BODY': [
+                {name: "THE OXYGEN CRISIS", focus: "Respiratory failure", score: "92%"},
+                {name: "THE SILENT KILLER", focus: "CO Poisoning", score: "88%"},
+                {name: "THE SECURITY BREACH", focus: "HIV Infection", score: "Locked"},
+                {name: "THE SHORT CIRCUIT", focus: "Neurological seizure", score: "Locked"},
+                {name: "THE PUMP FAILURE", focus: "Heart failure", score: "Locked"},
+                {name: "THE FILTRATION CLOG", focus: "Renal failure", score: "Locked"},
+                {name: "THE METABOLIC MELTDOWN", focus: "Diabetes", score: "Locked"},
+                {name: "THE INFRASTRUCTURE COLLAPSE", focus: "Osteoporosis", score: "Locked"},
+                {name: "THE CORRUPTED CODE", focus: "Oncogenesis", score: "Locked"},
+                {name: "THE TOXIC SPILL", focus: "Liver cirrhosis", score: "Locked"},
+                {name: "THE SIGNAL DELAY", focus: "Multiple Sclerosis", score: "Locked"},
+                {name: "THE NUTRIENT LOCKOUT", focus: "Celiac disease", score: "Locked"},
+                {name: "THE OVERHEAT PROTOCOL", focus: "Heatstroke", score: "Locked"},
+                {name: "THE HYDRAULIC DROP", focus: "Hypovolemic shock", score: "Locked"},
+                {name: "THE FORGOTTEN ARCHIVE", focus: "Alzheimer’s disease", score: "Locked"}
+            ],
+            'NATURAL WORLD': [
+                {name: "THE SOLAR ENGINE", focus: "Photosynthesis", score: "95%"},
+                {name: "THE GREAT CONVEYOR", focus: "Ocean Currents", score: "Locked"},
+                {name: "THE LITHOSPHERIC SHIFT", focus: "Plate tectonics", score: "Locked"},
+                {name: "THE ATMOSPHERIC SHIELD", focus: "Ozone layer", score: "Locked"},
+                {name: "THE CARBON TRAP", focus: "Carbon sequestration", score: "Locked"},
+                {name: "THE FROZEN ARCHIVE", focus: "Glacial ice cores", score: "Locked"},
+                {name: "THE DEEP-SEA VENT", focus: "Chemosynthesis", score: "Locked"},
+                {name: "THE POLLINATION SYNDICATE", focus: "Co-evolution", score: "Locked"},
+                {name: "THE HYDROLOGIC RECYCLE", focus: "Water Cycle", score: "Locked"},
+                {name: "THE GEOMAGNETIC DRIFT", focus: "Earth’s magnetic field", score: "Locked"}
+            ]
+        };
+
+        const humanBodyLevels = [{t:'15%',l:'10%'},{t:'28%',l:'17%'},{t:'35%',l:'28%'},{t:'62%',l:'24%'},{t:'75%',l:'7%'},{t:'82%',l:'20%'},{t:'90%',l:'30%'},{t:'75%',l:'45%'},{t:'60%',l:'40%'},{t:'52%',l:'48%'},{t:'45%',l:'60%'},{t:'28%',l:'65%'},{t:'40%',l:'80%'},{t:'48%',l:'88%'},{t:'75%',l:'74%'}];
+        const naturalWorldLevels = [{t:'25%',l:'16%'},{t:'29%',l:'30%'},{t:'45%',l:'36%'},{t:'60%',l:'29%'},{t:'68%',l:'20%'},{t:'85%',l:'14%'},{t:'92%',l:'35%'},{t:'90%',l:'70%'},{t:'70%',l:'76%'},{t:'55%',l:'70%'}];
+
+        function drawTrack(positions, colorUrl, glowClass) {
+            if (positions.length < 2) return;
+            mapTrack.className.baseVal = glowClass;
+            let d = "";
+            positions.forEach((pos, i) => {
+                const x = (parseFloat(pos.l) / 100) * window.innerWidth + 27;
+                const y = (parseFloat(pos.t) / 100) * window.innerHeight + 27;
+                if (i === 0) d = `M ${x} ${y}`;
+                else {
+                    const prevX = (parseFloat(positions[i-1].l) / 100) * window.innerWidth + 27;
+                    const prevY = (parseFloat(positions[i-1].t) / 100) * window.innerHeight + 27;
+                    const cpX = (prevX + x) / 2 + (y - prevY) * 0.2;
+                    const cpY = (prevY + y) / 2 + (prevX - x) * 0.2;
+                    d += ` Q ${cpX} ${cpY} ${x} ${y}`;
+                }
+            });
+            mapTrack.setAttribute("d", d);
+            mapTrack.setAttribute("stroke", colorUrl);
+        }
+
+        function createNodes(positions, themeClass, missionKey) {
+            nodeContainer.innerHTML = '';
+            const tooltipColorClass = missionKey === 'HUMAN BODY' ? 'tooltip-red' : 'tooltip-green';
+            positions.forEach((pos, index) => {
+                const info = caseData[missionKey][index];
+                const node = document.createElement('div');
+                let isUnlocked = (missionKey === 'HUMAN BODY' && index < 3) || (missionKey === 'NATURAL WORLD' && index < 1);
+
+                node.className = isUnlocked ? 'map-node' : 'map-node locked';
+                node.style.top = pos.t; node.style.left = pos.l;
+                
+                const spanNum = document.createElement('span');
+                spanNum.className = themeClass;
+                spanNum.innerText = (index + 1);
+                node.appendChild(spanNum);
+
+                const tooltip = document.createElement('div');
+                tooltip.className = `case-tooltip ${tooltipColorClass}`;
+                tooltip.innerHTML = `<b>CASE #${index + 1}: ${info.name}</b><i>Focus: ${info.focus}</i><div class="score">Best Score: ${info.score}</div>`;
+                node.appendChild(tooltip);
+
+                if(!isUnlocked) {
+                    const lock = document.createElement('span'); lock.className = 'padlock'; lock.innerText = '🔒'; node.appendChild(lock);
+                } else {
+                    node.onclick = (e) => selectLevel(node);
+                }
+                nodeContainer.appendChild(node);
+            });
+        }
+
+        function selectLevel(node) {
+            popSfx.play();
+            const map = document.getElementById('map-page');
+            const loader = document.getElementById('loading-screen');
+            const fill = document.getElementById('loader-fill');
+            const levelNum = node.querySelector('span').innerText;
+            const isHumanBody = document.getElementById('map-row').innerText.includes("HUMAN");
+
+            const rect = node.getBoundingClientRect();
+            map.style.transformOrigin = `${((rect.left + rect.width / 2) / window.innerWidth) * 100}% ${((rect.top + rect.height / 2) / window.innerHeight) * 100}%`;
+            map.classList.add('zoom-active');
+            
+            setTimeout(() => {
+                loader.style.display = 'flex';
+                setTimeout(() => { 
+                    fill.style.width = '100%';
+                    setTimeout(() => {
+                        if (isHumanBody) {
+                            if (levelNum === "1") window.location.href = "draft1.html"; 
+                            else if (levelNum === "2") window.location.href = "draft2.html";
+                            else if (levelNum === "3") window.location.href = "draft3.html";
+                        } else if (levelNum === "1") window.location.href = "draft4.html";
+                        else { alert("Coming soon!"); location.reload(); }
+                    }, 2600); 
+                }, 100);
+            }, 700);
+        }
+
+        function createTitleRow(text, elementId) {
+            const container = document.getElementById(elementId);
+            if(!container) return;
+            container.innerHTML = "";
+            text.split('').forEach(char => {
+                const span = document.createElement('span');
+                span.className = 'char';
+                span.setAttribute('data-letter', char === ' ' ? '\u00A0' : char);
+                span.innerText = char === ' ' ? '\u00A0' : char;
+                container.appendChild(span);
+            });
+        }
+
+        createTitleRow("BIOLOGY'S", "row1");
+        createTitleRow("ACTION", "row2");
+
+        function startMission(mission) {
+            popSfx.play();
+            const overlay = document.getElementById('cloud-overlay');
+            const mapPage = document.getElementById('map-page');
+            mapPage.classList.remove('zoom-active');
+
+            if(mission === 'NATURAL WORLD') {
+                mapPage.style.backgroundImage = "url('https://image2url.com/r2/default/images/1768452677895-6a329248-86c1-448d-b64d-57b71c6fa4ae.jpg')";
+                createTitleRow("NATURAL WORLD MAP", "map-row");
+                createNodes(naturalWorldLevels, 'num-green', 'NATURAL WORLD');
+                drawTrack(naturalWorldLevels, "url(#greenGradient)", "glow-green");
+            } else {
+                mapPage.style.backgroundImage = "url('https://image2url.com/r2/default/images/1768454403744-38a68d17-544f-4c30-a301-994107fc602a.jpg')";
+                createTitleRow("HUMAN BODY MAP", "map-row");
+                createNodes(humanBodyLevels, 'num-red', 'HUMAN BODY');
+                drawTrack(humanBodyLevels, "url(#redGradient)", "glow-red");
+            }
+
+            overlay.classList.add('clouds-closed');
+            setTimeout(() => {
+                document.getElementById('sector-page').style.display = 'none';
+                mapPage.style.display = 'flex';
+                setTimeout(() => overlay.classList.remove('clouds-closed'), 200);
+            }, 900);
+        }
+
+        window.addEventListener('resize', () => {
+            if (document.getElementById('map-page').style.display === 'flex') {
+                const isNatural = document.getElementById('map-row').innerText.includes("NATURAL");
+                drawTrack(isNatural ? naturalWorldLevels : humanBodyLevels, isNatural ? "url(#greenGradient)" : "url(#redGradient)", isNatural ? "glow-green" : "glow-red");
+            }
+        });
+    </script>
+</body>
+</html>
